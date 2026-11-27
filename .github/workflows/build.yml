@@ -1,0 +1,44 @@
+name: Build PhoneLink
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: for f in *.zip; do unzip -q "$f"; done
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - run: gradle -p PhoneLink/android assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneLink-apk
+          path: PhoneLink/android/app/build/outputs/apk/debug/app-debug.apk
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: Get-ChildItem *.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath . }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+        working-directory: PhoneLink/pc
+      - run: pyinstaller --noconsole --onefile --name PhoneLink phonelink.py
+        working-directory: PhoneLink/pc
+      - run: choco install innosetup -y
+      - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
+        working-directory: PhoneLink/pc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneLink-windows
+          path: |
+            PhoneLink/pc/dist/PhoneLink.exe
+            PhoneLink/pc/output/PhoneLink-Setup.exe
